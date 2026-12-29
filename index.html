@@ -676,6 +676,7 @@ const copiedThisVisit = new Set();
 const nextButton = document.getElementById("copyNext");
 const previousButton = document.getElementById("copyPrevious");
 let previousCode;
+let reviewingPrevious = false;
 let copyPending = false;
 
 function renderCopyNext() {
@@ -685,27 +686,27 @@ function renderCopyNext() {
   document.getElementById("copyNextProgress").textContent = zh
     ? `本次已複製 ${copiedThisVisit.size} 組 · 剩 ${remaining.length} 組`
     : `${copiedThisVisit.size} copied this visit · ${remaining.length} left`;
-  document.getElementById("copyNextValue").textContent = remaining[0] ?? (zh ? "全部複製完畢" : "All codes copied");
+  const current = reviewingPrevious ? previousCode : remaining[0];
+  document.getElementById("copyNextValue").textContent = current ?? (zh ? "全部複製完畢" : "All codes copied");
   nextButton.textContent = zh ? "複製並顯示下一組 →" : "Copy and show next →";
   previousButton.textContent = zh ? "上一組" : "Previous code";
-  nextButton.disabled = copyPending || !remaining.length;
-  previousButton.disabled = copyPending || !previousCode;
+  nextButton.disabled = copyPending || !current;
+  previousButton.disabled = copyPending || !previousCode || reviewingPrevious;
 }
 
-async function copyFromQueue(raw, advance) {
+async function copyFromQueue(raw) {
   if (!raw || copyPending) return;
   copyPending = true;
   renderCopyNext();
   const status = document.getElementById("copyNextStatus");
   try {
     await copy(codeValue(raw));
-    if (advance) {
-      if (!done.has(raw)) copiedThisVisit.add(raw);
-      previousCode = raw;
-      done.add(raw);
-      save();
-      render(document.getElementById("q").value);
-    }
+    if (!done.has(raw)) copiedThisVisit.add(raw);
+    previousCode = raw;
+    reviewingPrevious = false;
+    done.add(raw);
+    save();
+    render(document.getElementById("q").value);
     status.textContent = t().copied(codeValue(raw));
   } catch {
     status.textContent = lang === "zh" ? "複製失敗，請再試一次" : "Copy failed. Try again.";
@@ -715,8 +716,14 @@ async function copyFromQueue(raw, advance) {
   }
 }
 
-nextButton.addEventListener("click", () => copyFromQueue(copyQueue.find(raw => !done.has(raw)), true));
-previousButton.addEventListener("click", () => copyFromQueue(previousCode, false));
+nextButton.addEventListener("click", () => copyFromQueue(
+  reviewingPrevious ? previousCode : copyQueue.find(raw => !done.has(raw))
+));
+previousButton.addEventListener("click", () => {
+  reviewingPrevious = true;
+  document.getElementById("copyNextStatus").textContent = "";
+  renderCopyNext();
+});
 
 function markDone(raw, row) {
   done.add(raw); save(); row.classList.add("done"); updateStat();
@@ -816,6 +823,7 @@ document.getElementById("reset").addEventListener("click", () => {
   done.clear(); save();
   copiedThisVisit.clear();
   previousCode = undefined;
+  reviewingPrevious = false;
   document.getElementById("copyNextStatus").textContent = "";
   render(document.getElementById("q").value);
   showToast(t().cleared);
