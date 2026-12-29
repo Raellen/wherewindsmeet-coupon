@@ -122,6 +122,11 @@
   }
   .lang-select select option { color: var(--ink); background: var(--paper-raised); font-weight: 500; }
 
+  .copy-next { margin: 18px 0 12px; padding: 16px; border: 1px solid var(--jade-deep); border-radius: 12px; background: var(--paper-raised); }
+  .copy-next-head, .copy-next-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .copy-next-value { text-align: center; margin: 14px 0; font: 600 1.25rem ui-monospace, monospace; overflow-wrap: anywhere; }
+  .copy-next-action { display: block; margin: 0 auto 12px; }
+  .copy-next button:disabled { opacity: .5; cursor: default; }
   .toolbar {
     position: sticky; top: 52px; z-index: 10;
     background: color-mix(in srgb, var(--paper) 88%, transparent);
@@ -291,6 +296,15 @@
     </a>
   </header>
 
+  <section class="copy-next" aria-labelledby="copyNextTitle">
+    <div class="copy-next-head"><strong id="copyNextTitle"></strong><span id="copyNextProgress" class="stat"></span></div>
+    <p id="copyNextValue" class="copy-next-value"></p>
+    <button id="copyNext" class="copy copy-next-action" type="button"></button>
+    <div class="copy-next-foot">
+      <button id="copyPrevious" class="ghost" type="button"></button>
+      <span id="copyNextStatus" class="stat" role="status"></span>
+    </div>
+  </section>
   <div class="toolbar">
     <label class="search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -649,17 +663,69 @@ async function copy(text) {
     const t = document.createElement("textarea");
     t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
     document.body.appendChild(t); t.select();
-    document.execCommand("copy"); t.remove();
+    try {
+      if (!document.execCommand("copy")) throw new Error("Clipboard unavailable");
+    } finally {
+      t.remove();
+    }
   }
 }
+
+const copyQueue = [...DATA].reverse().flatMap(group => [...group.codes].reverse());
+const copiedThisVisit = new Set();
+const nextButton = document.getElementById("copyNext");
+const previousButton = document.getElementById("copyPrevious");
+let previousCode;
+let copyPending = false;
+
+function renderCopyNext() {
+  const remaining = copyQueue.filter(raw => !done.has(raw));
+  const zh = lang === "zh";
+  document.getElementById("copyNextTitle").textContent = zh ? "連續複製" : "Copy in order";
+  document.getElementById("copyNextProgress").textContent = zh
+    ? `本次已複製 ${copiedThisVisit.size} 組 · 剩 ${remaining.length} 組`
+    : `${copiedThisVisit.size} copied this visit · ${remaining.length} left`;
+  document.getElementById("copyNextValue").textContent = remaining[0] ?? (zh ? "全部複製完畢" : "All codes copied");
+  nextButton.textContent = zh ? "複製並顯示下一組 →" : "Copy and show next →";
+  previousButton.textContent = zh ? "上一組" : "Previous code";
+  nextButton.disabled = copyPending || !remaining.length;
+  previousButton.disabled = copyPending || !previousCode;
+}
+
+async function copyFromQueue(raw, advance) {
+  if (!raw || copyPending) return;
+  copyPending = true;
+  renderCopyNext();
+  const status = document.getElementById("copyNextStatus");
+  try {
+    await copy(codeValue(raw));
+    if (advance) {
+      if (!done.has(raw)) copiedThisVisit.add(raw);
+      previousCode = raw;
+      done.add(raw);
+      save();
+      render(document.getElementById("q").value);
+    }
+    status.textContent = t().copied(codeValue(raw));
+  } catch {
+    status.textContent = lang === "zh" ? "複製失敗，請再試一次" : "Copy failed. Try again.";
+  } finally {
+    copyPending = false;
+    renderCopyNext();
+  }
+}
+
+nextButton.addEventListener("click", () => copyFromQueue(copyQueue.find(raw => !done.has(raw)), true));
+previousButton.addEventListener("click", () => copyFromQueue(previousCode, false));
 
 function markDone(raw, row) {
   done.add(raw); save(); row.classList.add("done"); updateStat();
 }
 
-function copyOne(raw, row) {
+async function copyOne(raw, row) {
   const val = codeValue(raw);
-  copy(val);
+  try { await copy(val); }
+  catch { showToast(lang === "zh" ? "複製失敗，請再試一次" : "Copy failed. Try again."); return; }
   showToast(t().copied(val));
   row.classList.add("flash");
   setTimeout(() => row.classList.remove("flash"), 350);
@@ -669,6 +735,7 @@ function copyOne(raw, row) {
 function updateStat() {
   document.getElementById("doneCount").textContent =
     allCodes.filter(c => done.has(c)).length;
+  renderCopyNext();
 }
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -720,9 +787,10 @@ function render(filter = "") {
       rows.appendChild(row);
     });
 
-    section.querySelector(".group-copyall").addEventListener("click", () => {
+    section.querySelector(".group-copyall").addEventListener("click", async () => {
       const text = matches.map(codeValue).join("\n");
-      copy(text);
+      try { await copy(text); }
+      catch { showToast(lang === "zh" ? "複製失敗，請再試一次" : "Copy failed. Try again."); return; }
       showToast(t().copiedGroup(matches.length));
       matches.forEach(raw => done.add(raw));
       save();
@@ -746,6 +814,9 @@ document.getElementById("q").addEventListener("input", e => render(e.target.valu
 document.getElementById("reset").addEventListener("click", () => {
   if (!done.size) { showToast(t().noMarks); return; }
   done.clear(); save();
+  copiedThisVisit.clear();
+  previousCode = undefined;
+  document.getElementById("copyNextStatus").textContent = "";
   render(document.getElementById("q").value);
   showToast(t().cleared);
 });
