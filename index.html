@@ -125,7 +125,8 @@
   .copy-next { margin: 18px 0 12px; padding: 16px; border: 1px solid var(--jade-deep); border-radius: 12px; background: var(--paper-raised); }
   .copy-next-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
   .copy-next-value { text-align: center; margin: 14px 0; font: 600 1.25rem ui-monospace, monospace; overflow-wrap: anywhere; }
-  .copy-next-actions { display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .copy-next-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+  #copyPrevious { justify-self: end; max-width: 100%; overflow-wrap: anywhere; }
   .copy-next-status { display: block; margin-top: 8px; text-align: center; }
   .copy-next-status:empty { display: none; }
   .copy-next button:disabled { opacity: .5; cursor: default; }
