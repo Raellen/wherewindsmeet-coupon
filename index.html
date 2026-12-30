@@ -123,9 +123,11 @@
   .lang-select select option { color: var(--ink); background: var(--paper-raised); font-weight: 500; }
 
   .copy-next { margin: 18px 0 12px; padding: 16px; border: 1px solid var(--jade-deep); border-radius: 12px; background: var(--paper-raised); }
-  .copy-next-head, .copy-next-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .copy-next-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
   .copy-next-value { text-align: center; margin: 14px 0; font: 600 1.25rem ui-monospace, monospace; overflow-wrap: anywhere; }
-  .copy-next-action { display: block; margin: 0 auto 12px; }
+  .copy-next-actions { display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .copy-next-status { display: block; margin-top: 8px; text-align: center; }
+  .copy-next-status:empty { display: none; }
   .copy-next button:disabled { opacity: .5; cursor: default; }
   .toolbar {
     position: sticky; top: 52px; z-index: 10;
@@ -299,11 +301,11 @@
   <section class="copy-next" aria-labelledby="copyNextTitle">
     <div class="copy-next-head"><strong id="copyNextTitle"></strong><span id="copyNextProgress" class="stat"></span></div>
     <p id="copyNextValue" class="copy-next-value"></p>
-    <button id="copyNext" class="copy copy-next-action" type="button"></button>
-    <div class="copy-next-foot">
+    <div class="copy-next-actions">
       <button id="copyPrevious" class="ghost" type="button"></button>
-      <span id="copyNextStatus" class="stat" role="status"></span>
+      <button id="copyNext" class="copy" type="button"></button>
     </div>
+    <span id="copyNextStatus" class="stat copy-next-status" role="status"></span>
   </section>
   <div class="toolbar">
     <label class="search">
